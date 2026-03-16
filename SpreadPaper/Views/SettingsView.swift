@@ -12,6 +12,8 @@ struct SettingsView: View {
 
     // Buffered edit state
     @State private var editingAppearance: AppearanceMode = .system
+    @State private var editingAutoRotate: Bool = false
+    @State private var editingRotateInterval: RotationInterval = .thirtyMinutes
 
     @Environment(\.dismiss) private var dismiss
 
@@ -38,6 +40,8 @@ struct SettingsView: View {
 
                 Button("Done") {
                     settings.appearanceMode = editingAppearance
+                    settings.autoRotateEnabled = editingAutoRotate
+                    settings.autoRotateInterval = editingRotateInterval
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -47,6 +51,8 @@ struct SettingsView: View {
         .frame(width: 460, height: 380)
         .onAppear {
             editingAppearance = settings.appearanceMode
+            editingAutoRotate = settings.autoRotateEnabled
+            editingRotateInterval = settings.autoRotateInterval
             if updateChecker.updateInfo?.isUpdateAvailable == true {
                 selectedTab = .updates
             }
@@ -64,6 +70,18 @@ struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.radioGroup)
+            }
+
+            Section("Auto-Rotate Presets") {
+                Toggle("Enable auto-rotation", isOn: $editingAutoRotate)
+
+                if editingAutoRotate {
+                    Picker("Interval", selection: $editingRotateInterval) {
+                        ForEach(RotationInterval.allCases) { interval in
+                            Text(interval.label).tag(interval)
+                        }
+                    }
+                }
             }
         }
         .formStyle(.grouped)

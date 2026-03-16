@@ -6,8 +6,14 @@ class WallpaperManager {
     var totalCanvas: CGRect = .zero
     var presets: [SavedPreset] = []
     var lastError: String?
+    var isAutoRotating = false
 
     private let presetsFile = "spreadpaper_presets.json"
+    private var autoRotationTask: Task<Void, Never>?
+    private var currentRotationIndex: Int {
+        get { UserDefaults.standard.integer(forKey: "autoRotateIndex") }
+        set { UserDefaults.standard.set(newValue, forKey: "autoRotateIndex") }
+    }
 
     init() {
         refreshScreens()
@@ -18,6 +24,46 @@ class WallpaperManager {
         for await _ in NotificationCenter.default.notifications(named: NSApplication.didChangeScreenParametersNotification) {
             refreshScreens()
         }
+    }
+
+    // --- AUTO-ROTATION ---
+    func startAutoRotation() {
+        guard presets.count >= 2 else { return }
+        stopAutoRotation()
+        isAutoRotating = true
+        autoRotationTask = Task {
+            while !Task.isCancelled {
+                let interval = AppSettings.shared.autoRotateInterval.rawValue
+                try? await Task.sleep(for: .seconds(interval))
+                guard !Task.isCancelled else { break }
+                await applyNextPreset()
+            }
+        }
+    }
+
+    func stopAutoRotation() {
+        autoRotationTask?.cancel()
+        autoRotationTask = nil
+        isAutoRotating = false
+    }
+
+    func applyPreset(_ preset: SavedPreset) async {
+        let url = getImageUrl(for: preset)
+        guard let image = NSImage(contentsOf: url) else { return }
+        await setWallpaper(
+            originalImage: image,
+            imageOffset: CGSize(width: preset.offsetX, height: preset.offsetY),
+            scale: preset.scale,
+            previewScale: preset.previewScale,
+            isFlipped: preset.isFlipped
+        )
+    }
+
+    private func applyNextPreset() async {
+        guard !presets.isEmpty else { return }
+        currentRotationIndex = (currentRotationIndex + 1) % presets.count
+        let preset = presets[currentRotationIndex]
+        await applyPreset(preset)
     }
 
     // --- FILE SYSTEM ---

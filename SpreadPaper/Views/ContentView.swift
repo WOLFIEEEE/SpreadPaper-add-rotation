@@ -62,6 +62,18 @@ struct ContentView: View {
         .task {
             await manager.listenForScreenChanges()
         }
+        .task(id: settings.autoRotateEnabled) {
+            if settings.autoRotateEnabled {
+                manager.startAutoRotation()
+            } else {
+                manager.stopAutoRotation()
+            }
+        }
+        .onChange(of: settings.autoRotateInterval) {
+            if settings.autoRotateEnabled {
+                manager.startAutoRotation()
+            }
+        }
     }
 
     // MARK: - Detail Content
